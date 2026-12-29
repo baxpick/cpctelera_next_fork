@@ -1,0 +1,35 @@
+name: Sync with upstream
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure upstream
+        run: git remote add upstream https://github.com/Arnaud6128/cpctelera.git
+
+      - name: Fetch upstream CPCtelera Next
+        run: git fetch upstream cpctelera_next
+
+      - name: Fast-forward main
+        run: git merge --ff-only upstream/cpctelera_next
+
+      - name: Push updates
+        run: git push origin main

@@ -45,6 +45,7 @@ download
 *.voc
 *.o
 bin/
+!cpctelera/tools/android/bin/
 obj/
 
 printer.txt

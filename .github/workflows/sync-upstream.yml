@@ -28,8 +28,11 @@ jobs:
       - name: Fetch upstream CPCtelera Next
         run: git fetch upstream cpctelera_next
 
-      - name: Fast-forward main
-        run: git merge --ff-only upstream/cpctelera_next
+      - name: Merge upstream changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff --no-edit upstream/cpctelera_next
 
       - name: Push updates
         run: git push origin main

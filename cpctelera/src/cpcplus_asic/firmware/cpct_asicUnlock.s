@@ -34,13 +34,13 @@
 ;;    A, BC, HL, D
 ;;
 ;; Required memory:
-;;    36 bytes
+;;    35 bytes
 ;;
 ;; Time Measures:
 ;; (start code)
-;; Case |    NOP      | CPU Cycles
+;; Case |    NOP         | CPU Cycles
 ;; ------------------------------------
-;; Any  | 9+12*17=217 |    868
+;; Any  | 13+12*17-1=216 |    864
 ;; ------------------------------------
 ;; (end code)
 ;;
@@ -59,7 +59,7 @@ unlock:
    out  (c), a         ;; [4] Send to port
    inc  hl             ;; [2] Next Byte of Array
    dec  d              ;; [1] D-- remaining data to read
-   jp   nz, unlock     ;; [2/3] Test if all asic code is read
+   jr   nz, unlock     ;; [2/3] Test if all asic code is read
    ei                  ;; [1] Enable interruptions
    ret                 ;; [3] Return
  

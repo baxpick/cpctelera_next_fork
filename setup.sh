@@ -90,6 +90,7 @@ CPCT_TOOLS_RASM_DIR=${CPCT_TOOLS_DIR}/rasm
 CPCT_TOOLS_ANDROID_DIR=${CPCT_TOOLS_DIR}/android
 CPCT_TOOLS_ANDROID_BIN_DIR=${CPCT_TOOLS_ANDROID_DIR}/bin
 CPCT_TOOLS_ANDROID_CERTS_DIR=${CPCT_TOOLS_ANDROID_DIR}/certs
+CPCT_TOOLS_ANDROID_SUN_DIR=${CPCT_TOOLS_ANDROID_DIR}/sun
 CPCT_TOOLS_ANDROID_RVMENG_DIR=${CPCT_TOOLS_ANDROID_DIR}/rvmengine
 CPCT_TEMPLATES_DIR=${CPCT_SCRIPTS_DIR}/templates
 CPCT_TEMPLATES_NEWPRJ_DIR=${CPCT_SCRIPTS_DIR}/templates/newprj
@@ -263,8 +264,8 @@ coloredMachineEcho "${COLOR_CYAN}" 0.005 "> Checking directory structure..."
 ## Checking main path has no spaces in its name
 EnsureFilenameHasNoSpaces "$CPCT_MAIN_DIR" "CPCtelera installation path cannot have spaces in between. Please ensure CPCtelera is in a path without spaces before relaunching setup.sh. "
 
-# Generated binary directory is excluded from version control
-mkdir -p "${CPCT_BIN_DIR}"
+# Generated binary and Android support directories are excluded from version control
+mkdir -p "${CPCT_BIN_DIR}" "${CPCT_TOOLS_ANDROID_BIN_DIR}" "${CPCT_TOOLS_ANDROID_CERTS_DIR}" "${CPCT_TOOLS_ANDROID_SUN_DIR}"
 
 ## Checking that directories exist
 for (( i = 0; i < ${#CPCT_DIRS[@]}; i++ )); do

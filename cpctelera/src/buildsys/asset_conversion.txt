@@ -1,0 +1,171 @@
+File: Asset Conversion Utilities
+
+CPCtelera includes many ways to convert your assets (graphics, audio, tilemaps) into binary information ready to be used in your game. This system presents a great advantage from doing it manually. Namely, it does de conversion automatically each time you call *make* to build your project, without requiring you to bother. Also, it does this conversion only when required: if the source assets have not changed, they are not converted again. Conversely, when assets change, they are automatically converted again when you run *make*. This lets you integrate asset conversion into your workflow without requiring you to constantly suppervise them. Plenty of time is saved in this way.
+
+Following explanations will help you use these systems of automatic conversion.
+
+Section: Graphics Autoconversion
+
+CPCtelera helps you autoconvert almost any graphic file (PNG, GIF, TIFF, BMP, ...) into pixel-formatted arrays ready to be used in your programs.
+
+Image conversion is configured in the file *cfg/image_conversion.mk* using the unified Makefile macro *IMG2SP*. This macro operates as a stateful controller: you set common conversion settings (folder, output format, screen mode, pixel format, palette), and then call conversion commands (*CONVERT* or palette generators).
+
+Subsection: Quick Start Example
+
+Suppose we want to convert a 16x16 pixel sprite from *assets/hero.png* into C arrays for a Mode 0 game.
+
+  1. - Place your image in *assets/hero.png* inside your project.
+  2. - Edit *cfg/image_conversion.mk* and add:
+
+  > PALETTE_HERO := 0 11 23 26 15 16 6 24 13 9 4 3 12 2 8 1
+  > $(eval $(call IMG2SP, SET_FOLDER    , src/ ))
+  > $(eval $(call IMG2SP, SET_OUTPUT    , c ))
+  > $(eval $(call IMG2SP, SET_MODE      , 0 ))
+  > $(eval $(call IMG2SP, SET_IMG_FORMAT, sprites ))
+  > $(eval $(call IMG2SP, SET_PALETTE_FW, $(PALETTE_HERO) ))
+  > $(eval $(call IMG2SP, CONVERT       , assets/hero.png, 16, 16, g_hero, , ))
+
+From this moment on, each time you compile your project, *src/hero.c* & *src/hero.h* will be generated automatically if *assets/hero.png* or *cfg/image_conversion.mk* has changed. You can then simply #include "hero.h" and access your sprite data through the array *g_hero*.
+
+Subsection: The IMG2SP Command Reference
+
+The macro *IMG2SP* is invoked as:
+  > $(eval $(call IMG2SP, <COMMAND>, <ARG1>, <ARG2>, ... ))
+
+Available commands are grouped into configuration commands and conversion commands:
+
+Configuration Commands (settings remain active for all subsequent CONVERT calls):
+
+  * SET_FOLDER: Sets the target directory inside your project where generated files are stored (default: *src/*).
+    > $(eval $(call IMG2SP, SET_FOLDER, src/sprites/ ))
+
+  * SET_OUTPUT: Sets the output format. Valid values are *c* (generates .c / .h files) or *bin* (generates .bin, .h and .h.s assembly declarations). Default is *c*.
+    > $(eval $(call IMG2SP, SET_OUTPUT, c ))
+
+  * SET_MODE: Sets the CPC Graphics mode (0, 1 or 2). Default is 0.
+    > $(eval $(call IMG2SP, SET_MODE, 1 ))
+
+  * SET_IMG_FORMAT: Defines the pixel layout. Valid formats:
+    - *sprites*: Standard linear sprite/tile memory layout (default).
+    - *zgtiles*: Generates tiles in Zig-Zag pixel order and Gray Code row order (ideal for tilemap blitters).
+    - *screen*: Direct screen distribution layout (interlaced CPC scanline order).
+    - *spritehardware*: Generates CPC Plus ASIC hardware sprites (16x16, 16 colours, 4 bpp, 128 bytes per sprite).
+    > $(eval $(call IMG2SP, SET_IMG_FORMAT, sprites ))
+
+  * SET_MASK: Configures transparency masks for sprites. Valid values: *none* or *interlaced*. If *interlaced* is set, sprites are generated with interleaved pixel and mask bytes.
+    > $(eval $(call IMG2SP, SET_MASK, interlaced ))
+
+  * SET_PALETTE_FW: Sets the active palette using standard Amstrad CPC firmware colour numbers (integers from 0 to 26, up to 16 values).
+    > $(eval $(call IMG2SP, SET_PALETTE_FW, 0 11 23 26 ))
+
+  * SET_PALETTE_PLUS: Sets the active palette for CPC Plus conversions using 24-bit hexadecimal RGB colours (format 0xRRGGBB, up to 16 values).
+    > $(eval $(call IMG2SP, SET_PALETTE_PLUS, 0x000000 0xFF00FF 0x00FF00 0xFFFFFF ))
+
+  * SET_EXTRAPAR: Passes additional, arbitrary command-line arguments directly to the underlying conversion script (*cpct_img2tileset*).
+    > $(eval $(call IMG2SP, SET_EXTRAPAR, --extra-option ))
+
+Conversion Commands:
+
+  * CONVERT: Converts an image file into data arrays using current settings.
+    > $(eval $(call IMG2SP, CONVERT, (1), (2), (3), (4), (5), (6) ))
+    - (1) Image file path (e.g., assets/tiles.png).
+    - (2) Tile/sprite width in pixels.
+    - (3) Tile/sprite height in pixels.
+    - (4) C-identifier basename for generated sprite/tile array(s).
+    - (5) Optional: C-identifier to also generate a hardware palette array from this conversion. Leave empty if not required.
+    - (6) Optional: C-identifier for an array of pointers to all extracted sprites/tiles (tileset). Leave empty if not required.
+
+  * CONVERT_PALETTE: Standalone firmware palette conversion. Takes an array of firmware colour numbers (0-26) and generates a standalone .c/.h file containing an array of converted CPC hardware colour bytes (<u8>).
+    > $(eval $(call IMG2SP, CONVERT_PALETTE, 0 11 23 26, g_palette ))
+    This generates *src/g_palette.c* and *src/g_palette.h* with:
+    `const u8 g_palette[4] = { 0x54, 0x57, 0x5B, 0x4B };`
+
+  * CONVERT_PALETTE_PLUS: Standalone CPC Plus palette conversion. Takes an array of 24-bit RGB hexadecimal values (0xRRGGBB) and generates a standalone .c/.h file with native CPC Plus ASIC 12-bit palette words (<u16>, format 0x0GRB).
+    > $(eval $(call IMG2SP, CONVERT_PALETTE_PLUS, 0x000000 0xFF00FF 0x00FF00, g_pal_plus ))
+    This generates *src/g_pal_plus.c* and *src/g_pal_plus.h* with:
+    `const u16 g_pal_plus[3] = { 0x0000, 0x00FF, 0x0F00 };`
+
+Subsection: CPC Plus Hardware Sprites & ASIC Palettes
+
+To convert images into CPC Plus ASIC hardware sprites (16x16 pixels, 16 colours) and generate the corresponding 12-bit ASIC palette:
+
+  > # 1. Define the 16 RGB colours (0xRRGGBB)
+  > PAL_HERO := 0x000000 0xFFFFFF 0xFF0000 0x00FF00 0x0000FF 0xFFFF00 0xFF00FF 0x00FFFF \
+  >             0x808080 0xC0C0C0 0x800000 0x008000 0x000080 0x808000 0x800080 0x008080
+  >
+  > # 2. Generate the ASIC palette source file (u16 array, format 0x0GRB)
+  > $(eval $(call IMG2SP, SET_FOLDER          , src/ ))
+  > $(eval $(call IMG2SP, CONVERT_PALETTE_PLUS, $(PAL_HERO), pal_hero ))
+  >
+  > # 3. Convert image into CPC Plus hardware sprite format
+  > $(eval $(call IMG2SP, SET_OUTPUT          , c ))
+  > $(eval $(call IMG2SP, SET_IMG_FORMAT      , spritehardware ))
+  > $(eval $(call IMG2SP, SET_PALETTE_PLUS    , $(PAL_HERO) ))
+  > $(eval $(call IMG2SP, CONVERT             , assets/hero.png, 16, 16, sp_hero, , ))
+
+This produces:
+
+  * *src/pal_hero.c* / *.h*: `const u16 pal_hero[16];` ready to be loaded into the ASIC palette registers (0x6400).
+  * *src/hero.c* / *.h*: `sp_hero` containing the 128-byte hardware sprite pixel data ready to be copied into ASIC sprite memory.
+
+Subsection: Legacy Compatibility (IMG2SPRITES)
+
+The older macro *IMG2SPRITES* is still supported for backwards compatibility with legacy CPCtelera projects:
+  > $(eval $(call IMG2SPRITES, (1), (2), (3), (4), (5), (6), (7), (8), (9), (10) ))
+
+Where parameters are: (1) Image file, (2) Mode, (3) Basename prefix, (4) Width, (5) Height, (6) Firmware palette array inside brackets, (7) 'mask' or 'tileset', (8) Output folder, (9) 'hwpalette' or custom name, (10) Extra options.
+For all new projects, using *IMG2SP* is strongly recommended.
+
+Section: Tilemap Autoconversion
+
+CPCtelera is able to convert tilemaps designed with <tiled at http://www.mapeditor.org/> and saved in TMX-CSV format. At present moment, this conversion has some limitations,
+
+  * Maps con only have one layer of tiles.
+  * Only one tileset shall be used.
+  * You should have 255 different tiles at most.
+If you meet these conditions, *cpct_tmx2csv* command line tool and its macro counterpart TMX2CSV are here to make your life easy. Lets see an example. Supose we wanted to convert a tilemap that represents the first level of a game. We edit the file *cfg/tilemap_conversion.mk* and add this line,
+
+  > $(eval $(call TMX2C,maps/level1.tmx,g_level1,src/))
+
+This Makefile macro works pretty similar to IMG2SPRITES but it is much simpler. It takes the file *maps/level1.tmx* from inside your project folder, extract the map definition (that should have been previously designed with <tiled at http://www.mapeditor.org/>), converts it to a C-array called *g_level1* and places the output as two files inside your *src/* subfolder. That is, files *src/level1.c* & *src/level1.h* are generated.
+
+Concretely, this is what parameters of TMX2C mean,
+
+  > $(eval $(call TMX2C,(1),(2),(3),(4)))
+
+  * (1): TMX file to convert. This TMX file must be a <tiled at http://www.mapeditor.org/> TMX-CSV file, containing a tilemap that meet requirements expressed before.
+  * (2): C-identifier for the generated array. The conversion generates an array of <u8> values (0-255) containing all the tiles fromo the tileset, and named as you say in this parameter.
+  * (3): Output subfolder. Conversion generates a pair of .c/.h files with declaration and definition of the array. These two files will be placed inside this subfolder of your project.
+  * (4): Optional. Aditional command line options you may want to pass to *cpct_tmx2csv*. If you know the tool, you can create advenced behaviour using this parameter.
+
+You can find more examples of tileset autoconversion in the *cpctelera/examples/* folder.
+
+Section: Music Autoconversion
+
+CPCtelera can also convert Arkos Tracker .AKS music files automatically. It is also done with the Makefile macro AKS2C that you can add to the file *cfg/music_conversion.mk* inside your project folder. Lets see how it is done. Supose we have two music files we want to convert for our game. We proceed to edit *cfg/music_conversion.mk* and add this lines,
+
+  > $(eval $(call AKS2C,music/ingamebso.aks,myIngameMusic,src/music/,0x0040))
+  > $(eval $(call AKS2C,music/menusong.aks,menuMusic,src/music/,0x2CA1))
+
+These two calls to AKS2C Makefile Macro convert the files *music/ingamebso.aks* & *music/menusong.aks* and generate *src/music/ingamebso.s*, *src/music/ingamebso.h*, *src/music/menusong.s* & *src/music/menusong.h*. Data is generated in a .s assembly file because Arkos Tracker songs require to be placed at specific locations into memory. In this case, the 4th parameter of both macros determines where in memory will songs be located. Then, generated assembly files include the data of the songs (arrays, as in C) and a specific declaration to put them into the given memory locations. Header files declare the C bindings for these songs so that you can use them as normal arrays, as they actually are. These declarations use the 2nd parameter to define their C-identifier names, *myIngameMusic* and *menuMusic*. 
+
+The only problem that Arkos Tracker poses is that music must be placed at a given, concrete, memory location. This problem means that a certain bit of programmer supervision is requiered. For instance, if the musician edits *music/ingamebso.aks* and its size changes, programmer will have to change memory locations of consecutive data. For instance, lets say that *ingamebso.aks* gets bigger after its edition. That may make it overlap with the start of *menusong.aks*, which is sit a 0x2CA1, just after *ingamebso.aks*. If this happens, programmer will have to manually change the placement of *menusong.aks* to solve the issue.
+
+In order to help with this issues, AKS2C (and *cpct_aks2c*) generate some symbols in the header files giving information about the location, ending and size of the songs in memory. This will be of use in these cases.
+
+Lets now have a look at the concrete parameters for AKS2C Makefile macro,
+
+  > $(eval $(call AKS2C,(1),(2),(3),(4),(5))
+  
+  * (1): AKS musis file to be converted. This file will be normally created and edited with Arkos Tracker 1. It can be anywere inside your project folder.
+  * (2): C-identifier for the generated array. The conversion of the music will generate an array of bytes and this will be the C-identifier you will use to refer to and access the values.
+  * (3): Output subfolder. Two files .s/.h will be generated inside this subfolder of your project. You will normally want to place them down your *src/* folder (or inside any subfolder) but you may place them wherever you wanted.
+  * (4): Absolute memory address for the song. As told before, this is a requirement for Arkos Tracker songs. Songs must be placed at a concrete location in memory. You must specify this location in this parameter.
+  * (5): Optional. Aditional command line options for *cpct_aks2c*. This lets you create advanced behaviour by letting you directly control de command line tool.
+
+You can find more examples of music autoconversion in the *cpctelera/examples/* folder.
+
+Compatibility notice:
+
+  AKS2C Makefile macro uses *cpct_aks2c* command line tool, which in turn depends on *AKStoBIN.exe* tool. This tool is a Windows .NET executable. Under Linux or Mac OSX systems it requires *mono* (mono-complete) to be installed in order to run. Also, under Windows systems it requires .NET 3.5 or greater to be installed. Take it into account when using this tool.
+

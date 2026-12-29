@@ -46,6 +46,9 @@ download
 *.o
 bin/
 !cpctelera/tools/android/bin/
+!cpctelera/tools/*/bin/
+cpctelera/tools/*/bin/*
+!cpctelera/tools/*/bin/.deleteme
 obj/
 
 printer.txt

@@ -263,6 +263,9 @@ coloredMachineEcho "${COLOR_CYAN}" 0.005 "> Checking directory structure..."
 ## Checking main path has no spaces in its name
 EnsureFilenameHasNoSpaces "$CPCT_MAIN_DIR" "CPCtelera installation path cannot have spaces in between. Please ensure CPCtelera is in a path without spaces before relaunching setup.sh. "
 
+# Generated binary directory is excluded from version control
+mkdir -p "${CPCT_BIN_DIR}"
+
 ## Checking that directories exist
 for (( i = 0; i < ${#CPCT_DIRS[@]}; i++ )); do
    EnsureExists directory "${CPCT_DIRS[$i]}"
